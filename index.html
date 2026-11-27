@@ -1,0 +1,1313 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>히트 런(Heat Run) - 열의 이동 대작전</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@500;700;900&display=swap');
+
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+      overflow: hidden;
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #31102f 100%);
+    }
+
+    .font-game {
+      font-family: 'Jua', sans-serif;
+    }
+
+    @keyframes pulse-cta {
+      0%, 100% {
+        transform: scale(1);
+        box-shadow: 0 8px 0 #b45309, 0 14px 24px rgba(245, 158, 11, 0.45);
+      }
+      50% {
+        transform: scale(1.03);
+        box-shadow: 0 10px 0 #b45309, 0 18px 30px rgba(245, 158, 11, 0.65);
+      }
+    }
+
+    .cta-btn {
+      animation: pulse-cta 1.8s infinite ease-in-out;
+    }
+
+    .cta-btn:active {
+      animation: none;
+      transform: translateY(6px);
+      box-shadow: 0 2px 0 #b45309, 0 4px 10px rgba(245, 158, 11, 0.3);
+    }
+
+    .btn-3d-blue {
+      box-shadow: 0 6px 0 #1d4ed8, 0 10px 18px rgba(37, 99, 235, 0.35);
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+    .btn-3d-blue:active {
+      transform: translateY(5px);
+      box-shadow: 0 1px 0 #1d4ed8, 0 3px 6px rgba(37, 99, 235, 0.25);
+    }
+
+    .btn-3d-green {
+      box-shadow: 0 6px 0 #15803d, 0 10px 18px rgba(22, 163, 74, 0.35);
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+    .btn-3d-green:active {
+      transform: translateY(5px);
+      box-shadow: 0 1px 0 #15803d, 0 3px 6px rgba(22, 163, 74, 0.25);
+    }
+
+    .btn-3d-purple {
+      box-shadow: 0 6px 0 #6d28d9, 0 10px 18px rgba(124, 58, 237, 0.35);
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+    .btn-3d-purple:active {
+      transform: translateY(5px);
+      box-shadow: 0 1px 0 #6d28d9, 0 3px 6px rgba(124, 58, 237, 0.25);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-2 sm:p-4">
+  <div id="app" class="relative w-full max-w-[460px] h-[94vh] max-h-[840px] bg-slate-900 rounded-[28px] border-4 border-slate-700 shadow-2xl overflow-hidden flex flex-col">
+
+    <!-- 상단 HUD -->
+    <header class="relative z-20 bg-slate-900/95 border-b-2 border-slate-700/80 px-3 py-2 flex items-center justify-between gap-1.5">
+      <!-- 왼쪽: 코인 / 방어막 -->
+      <div class="flex items-center gap-1.5">
+        <div class="bg-amber-950/90 border border-amber-500/60 rounded-xl px-2.5 py-1 flex items-center gap-1">
+          <span class="text-base">🪙</span>
+          <span id="hud-coins" class="font-game text-amber-300 text-base leading-none">0</span>
+        </div>
+        <div class="bg-sky-950/90 border border-sky-500/60 rounded-xl px-2 py-1 flex items-center gap-1" title="소화기 방어 횟수">
+          <span class="text-sm">🧯</span>
+          <span id="hud-shield" class="font-game text-sky-300 text-sm leading-none">0</span>
+        </div>
+      </div>
+
+      <!-- 중앙: 60초 타이머 & 퀴즈 진행 -->
+      <div class="flex items-center gap-1.5">
+        <div class="bg-rose-950/90 border border-rose-500/60 rounded-xl px-2.5 py-1 flex items-center gap-1">
+          <span class="text-sm">⏱️</span>
+          <span id="hud-timer" class="font-game text-rose-200 text-base leading-none">01:00</span>
+        </div>
+        <div class="bg-indigo-950/90 border border-indigo-500/60 rounded-xl px-2 py-1 flex items-center gap-1">
+          <span class="text-xs font-bold text-indigo-300">Q</span>
+          <span id="hud-quiz" class="font-game text-indigo-200 text-sm leading-none">0/8</span>
+        </div>
+      </div>
+
+      <!-- 오른쪽: 체력(데미지 바) & 사운드 버튼 -->
+      <div class="flex items-center gap-1.5">
+        <div id="hud-hp" class="flex items-center gap-0.5 bg-slate-800 border border-slate-600 rounded-xl px-2 py-1.5">
+          <span class="w-2.5 h-3.5 rounded-sm bg-emerald-400 inline-block"></span>
+          <span class="w-2.5 h-3.5 rounded-sm bg-emerald-400 inline-block"></span>
+          <span class="w-2.5 h-3.5 rounded-sm bg-emerald-400 inline-block"></span>
+        </div>
+        <button id="btn-sound" type="button" aria-label="소리 켜기/끄기"
+          class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 flex items-center justify-center text-lg active:scale-95 transition">
+          🔊
+        </button>
+      </div>
+    </header>
+
+    <!-- 메인 캔버스 영역 -->
+    <main class="relative flex-1 w-full overflow-hidden bg-amber-100">
+      <canvas id="game-canvas" class="w-full h-full block"></canvas>
+
+      <!-- 플로팅 피드백 배너 -->
+      <div id="floating-toast"
+        class="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 z-20 opacity-0 transition-all duration-300 bg-slate-900/90 text-white font-game text-base px-4 py-1.5 rounded-full border-2 border-amber-400 shadow-lg whitespace-nowrap">
+      </div>
+
+      <!-- 퀴즈 팝업 모달 -->
+      <div id="quiz-modal" class="hidden absolute inset-0 z-30 bg-slate-950/75 backdrop-blur-[2px] flex items-center justify-center p-4">
+        <div class="w-full bg-white rounded-3xl border-4 border-indigo-600 shadow-2xl p-4 sm:p-5 text-slate-900">
+          <div class="flex items-center justify-between mb-2">
+            <span id="quiz-badge" class="bg-indigo-600 text-white font-game text-sm px-3 py-1 rounded-full">
+              열의 이동 퀴즈 #1
+            </span>
+            <span class="text-xs font-extrabold text-amber-600 bg-amber-100 px-2.5 py-1 rounded-full">
+              정답 시 +10 코인 &amp; 속도 UP!
+            </span>
+          </div>
+
+          <div class="bg-slate-100 border-2 border-slate-200 rounded-2xl p-3.5 mb-4 text-center">
+            <div id="quiz-icon" class="text-4xl mb-1.5">🥄</div>
+            <p id="quiz-question" class="font-bold text-base sm:text-lg leading-snug text-slate-800">
+              뜨거운 국에 담가둔 쇠숟가락 손잡이가 뜨거워지는 현상은?
+            </p>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2.5">
+            <button type="button" data-answer="전도"
+              class="quiz-choice py-3.5 rounded-2xl bg-blue-500 hover:bg-blue-400 text-white font-game text-xl border-2 border-blue-700 btn-3d-blue">
+              전도
+            </button>
+            <button type="button" data-answer="대류"
+              class="quiz-choice py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-white font-game text-xl border-2 border-emerald-700 btn-3d-green">
+              대류
+            </button>
+            <button type="button" data-answer="복사"
+              class="quiz-choice py-3.5 rounded-2xl bg-purple-500 hover:bg-purple-400 text-white font-game text-xl border-2 border-purple-700 btn-3d-purple">
+              복사
+            </button>
+          </div>
+
+          <div id="quiz-feedback" class="hidden mt-3 rounded-xl p-2.5 text-center font-bold text-sm"></div>
+          <button id="btn-quiz-continue" type="button"
+            class="hidden mt-3 w-full py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-game text-xl border-2 border-amber-600 shadow-md">
+            계속 달리기 ▶
+          </button>
+        </div>
+      </div>
+
+      <!-- 시작 오버레이 -->
+      <div id="start-overlay" class="absolute inset-0 z-30 bg-slate-950/80 backdrop-blur-[2px] flex flex-col items-center justify-between p-5 text-white">
+        <div class="w-full text-center mt-2">
+          <div class="inline-block bg-rose-500/20 border border-rose-400/50 text-rose-200 text-xs font-bold px-3 py-1 rounded-full mb-2">
+            중1 과학 · 열의 이동 방법 (전도 · 대류 · 복사)
+          </div>
+          <h1 class="font-game text-4xl text-amber-300 drop-shadow-[0_3px_0_rgba(180,83,9,0.9)] tracking-wide">
+            히트 런 (Heat Run)
+          </h1>
+          <p class="font-game text-lg text-sky-200 mt-0.5">- 열의 이동 대작전 -</p>
+        </div>
+
+        <div class="w-full bg-slate-900/90 border-2 border-slate-700 rounded-2xl p-3.5 space-y-2 text-xs sm:text-sm">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-1.5">
+            <span class="font-bold text-amber-300">⏱️ 플레이 시간</span>
+            <span class="font-bold text-slate-200">약 60초 (총 8문제 출제)</span>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5 pt-0.5 text-slate-200">
+            <div>🪙 노란/초록 코인: <b class="text-amber-300">+1 / +3</b></div>
+            <div>❓ 퀴즈 정답: <b class="text-emerald-300">+10 코인</b></div>
+            <div>💧 물방울: <b class="text-sky-300">화염 진화</b></div>
+            <div>🧯 소화기: <b class="text-rose-300">방어막 누적</b></div>
+          </div>
+          <p class="text-[11px] text-slate-400 pt-1 text-center">
+            🔥 불꽃 3회 피격 시 게임 오버 · 🏁 60초 완주 보너스 +15 코인!
+          </p>
+        </div>
+
+        <button id="btn-start" type="button"
+          class="cta-btn w-full py-4 rounded-2xl bg-gradient-to-b from-amber-300 via-amber-400 to-orange-500 text-slate-950 font-game text-3xl border-4 border-amber-100 tracking-wide">
+          게임 시작하기!
+        </button>
+      </div>
+
+      <!-- 종료 / 결과 오버레이 -->
+      <div id="end-overlay" class="hidden absolute inset-0 z-30 bg-slate-950/85 backdrop-blur-xs flex flex-col items-center justify-center p-5 text-white">
+        <div class="w-full bg-slate-900 border-2 border-slate-700 rounded-3xl p-5 text-center space-y-3 shadow-2xl">
+          <div id="end-badge" class="inline-block px-3.5 py-1 rounded-full font-game text-sm bg-amber-400 text-slate-950">
+            레이스 완주!
+          </div>
+          <h2 id="end-title" class="font-game text-3xl text-white">최종 결과</h2>
+
+          <div class="grid grid-cols-2 gap-2.5 bg-slate-950/70 rounded-2xl p-3 border border-slate-800">
+            <div>
+              <div class="text-xs text-slate-400">최종 코인 점수</div>
+              <div id="end-score" class="font-game text-2xl text-amber-300">0점</div>
+            </div>
+            <div>
+              <div class="text-xs text-slate-400">퀴즈 정답률</div>
+              <div id="end-quiz-score" class="font-game text-2xl text-emerald-300">0 / 8</div>
+            </div>
+          </div>
+
+          <div class="text-left bg-slate-950/50 rounded-2xl p-3 border border-slate-800">
+            <div class="text-xs font-bold text-amber-300 mb-1.5">🏆 명예의 전당 (TOP 5)</div>
+            <ol id="leaderboard-list" class="space-y-1 text-xs text-slate-200"></ol>
+          </div>
+
+          <button id="btn-restart" type="button"
+            class="w-full py-3.5 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 hover:from-emerald-300 hover:to-emerald-500 text-slate-950 font-game text-2xl border-2 border-emerald-200 btn-3d-green">
+            🔄 다시 도전!
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- 하단 대형 좌/우 조작 패드 -->
+    <footer class="relative z-20 bg-slate-900 border-t-2 border-slate-700 p-2.5 grid grid-cols-2 gap-2.5">
+      <button id="btn-left" type="button"
+        class="h-20 rounded-2xl bg-gradient-to-b from-blue-500 to-blue-700 hover:from-blue-400 hover:to-blue-600 text-white font-game text-2xl border-2 border-blue-300/70 btn-3d-blue flex items-center justify-center gap-2">
+        <span class="text-3xl leading-none">◀</span>
+        <span>왼쪽 이동</span>
+      </button>
+      <button id="btn-right" type="button"
+        class="h-20 rounded-2xl bg-gradient-to-b from-blue-500 to-blue-700 hover:from-blue-400 hover:to-blue-600 text-white font-game text-2xl border-2 border-blue-300/70 btn-3d-blue flex items-center justify-center gap-2">
+        <span>오른쪽 이동</span>
+        <span class="text-3xl leading-none">▶</span>
+      </button>
+    </footer>
+  </div>
+
+  <script>
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.enabled = true;
+        this.isPlayingBgm = false;
+        this.bgmTimer = null;
+        this.step = 0;
+        this.tempoMultiplier = 1.0;
+
+        this.melody = [
+          523.25, 659.25, 783.99, 659.25,
+          587.33, 698.46, 880.00, 698.46,
+          523.25, 659.25, 783.99, 1046.50,
+          987.77, 880.00, 783.99, 659.25
+        ];
+        this.bass = [
+          130.81, 0, 196.00, 0,
+          146.83, 0, 220.00, 0,
+          130.81, 0, 196.00, 0,
+          164.81, 0, 196.00, 0
+        ];
+      }
+
+      ensureContext() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+
+      toggle() {
+        this.enabled = !this.enabled;
+        if (!this.enabled) {
+          this.stopBgm();
+        } else if (state.phase === 'playing') {
+          this.startBgm();
+        }
+        return this.enabled;
+      }
+
+      setTempoMultiplier(mult) {
+        this.tempoMultiplier = Math.max(1.0, Math.min(1.65, mult));
+      }
+
+      startBgm() {
+        if (!this.enabled) return;
+        this.ensureContext();
+        if (!this.ctx || this.isPlayingBgm) return;
+
+        this.isPlayingBgm = true;
+        this.step = 0;
+
+        const scheduleNext = () => {
+          if (!this.isPlayingBgm || !this.enabled) return;
+          this.playBgmStep(this.step);
+          this.step = (this.step + 1) % this.melody.length;
+
+          const baseIntervalMs = 175;
+          const nextDelay = Math.max(95, baseIntervalMs / this.tempoMultiplier);
+          this.bgmTimer = setTimeout(scheduleNext, nextDelay);
+        };
+
+        scheduleNext();
+      }
+
+      stopBgm() {
+        this.isPlayingBgm = false;
+        if (this.bgmTimer) {
+          clearTimeout(this.bgmTimer);
+          this.bgmTimer = null;
+        }
+      }
+
+      playBgmStep(idx) {
+        if (!this.ctx || !this.enabled || state.phase !== 'playing') return;
+        const now = this.ctx.currentTime;
+
+        const mFreq = this.melody[idx];
+        if (mFreq > 0) {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(mFreq, now);
+          gain.gain.setValueAtTime(0.032, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.145);
+        }
+
+        const bFreq = this.bass[idx];
+        if (bFreq > 0) {
+          const bOsc = this.ctx.createOscillator();
+          const bGain = this.ctx.createGain();
+          bOsc.type = 'triangle';
+          bOsc.frequency.setValueAtTime(bFreq, now);
+          bGain.gain.setValueAtTime(0.055, now);
+          bGain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+          bOsc.connect(bGain);
+          bGain.connect(this.ctx.destination);
+          bOsc.start(now);
+          bOsc.stop(now + 0.165);
+        }
+
+        if (idx % 2 === 0) {
+          const pOsc = this.ctx.createOscillator();
+          const pGain = this.ctx.createGain();
+          pOsc.type = 'sine';
+          pOsc.frequency.setValueAtTime(idx % 4 === 0 ? 150 : 220, now);
+          pOsc.frequency.exponentialRampToValueAtTime(55, now + 0.05);
+          pGain.gain.setValueAtTime(0.04, now);
+          pGain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+          pOsc.connect(pGain);
+          pGain.connect(this.ctx.destination);
+          pOsc.start(now);
+          pOsc.stop(now + 0.06);
+        }
+      }
+
+      playTone(freq, endFreq, duration, type = 'triangle', vol = 0.12) {
+        if (!this.enabled) return;
+        this.ensureContext();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (endFreq) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + duration);
+        }
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.01);
+      }
+
+      sfxMove() {
+        this.playTone(320, 440, 0.06, 'sine', 0.08);
+      }
+
+      sfxCoin(isHigh = false) {
+        if (isHigh) {
+          this.playTone(880, 1318.5, 0.11, 'sine', 0.12);
+          setTimeout(() => this.playTone(1318.5, 1760, 0.12, 'sine', 0.12), 55);
+        } else {
+          this.playTone(987.77, 1318.5, 0.09, 'sine', 0.1);
+        }
+      }
+
+      sfxWater() {
+        this.playTone(680, 220, 0.24, 'sine', 0.14);
+      }
+
+      sfxShield() {
+        this.playTone(440, 660, 0.12, 'triangle', 0.12);
+        setTimeout(() => this.playTone(660, 880, 0.14, 'triangle', 0.12), 70);
+      }
+
+      sfxHit() {
+        this.playTone(190, 65, 0.25, 'sawtooth', 0.15);
+      }
+
+      sfxQuizOpen() {
+        this.playTone(523.25, 659.25, 0.1, 'square', 0.08);
+        setTimeout(() => this.playTone(783.99, 1046.5, 0.14, 'square', 0.08), 85);
+      }
+
+      sfxCorrect() {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, i) => {
+          setTimeout(() => this.playTone(n, n * 1.02, 0.13, 'triangle', 0.13), i * 65);
+        });
+      }
+
+      sfxWrong() {
+        this.playTone(260, 180, 0.16, 'sawtooth', 0.11);
+        setTimeout(() => this.playTone(170, 110, 0.22, 'sawtooth', 0.11), 130);
+      }
+
+      sfxWin() {
+        const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+        notes.forEach((n, i) => {
+          setTimeout(() => this.playTone(n, n, 0.18, 'triangle', 0.14), i * 90);
+        });
+      }
+
+      sfxGameOver() {
+        const notes = [392.0, 349.23, 329.63, 261.63];
+        notes.forEach((n, i) => {
+          setTimeout(() => this.playTone(n, n * 0.95, 0.22, 'sawtooth', 0.11), i * 140);
+        });
+      }
+    }
+
+    const sound = new SoundEngine();
+
+    const QUIZ_BANK = [
+      {
+        icon: '🥄',
+        question: '뜨거운 국에 담가둔 쇠숟가락 손잡이가 점점 뜨거워지는 현상은?',
+        answer: '전도',
+        explain: '물질을 이루는 입자들이 충돌하며 이웃 입자로 열을 전달하는 전도 현상입니다.'
+      },
+      {
+        icon: '🍳',
+        question: '프라이팬 바닥에 가한 열이 윗면과 손잡이 부근까지 전달되는 원리는?',
+        answer: '전도',
+        explain: '고체 물질을 따라 입자끼리 부딪치며 열이 이동하는 전도입니다.'
+      },
+      {
+        icon: '🔥',
+        question: '방 아래쪽에 둔 난로를 켜면 따뜻한 공기가 올라가고 차가운 공기가 내려오며 방 전체가 따뜻해지는 현상은?',
+        answer: '대류',
+        explain: '액체나 기체에서 온도 차이에 의해 물질이 직접 순환하며 열을 이동시키는 대류입니다.'
+      },
+      {
+        icon: '🫖',
+        question: '주전자 바닥에서 끓어오른 뜨거운 물이 위로 올라가고 차가운 물이 내려오며 물 전체가 끓는 원리는?',
+        answer: '대류',
+        explain: '물(액체)이 순환하면서 열을 골고루 전달하는 대류 현상입니다.'
+      },
+      {
+        icon: '☀️',
+        question: '물질이 없는 우주 공간을 지나 태양의 열에너지가 지구까지 전달되는 방법은?',
+        answer: '복사',
+        explain: '중간 매개 물질 없이 열이 전자기파 형태로 직접 퍼져 나가는 복사입니다.'
+      },
+      {
+        icon: '🏕️',
+        question: '캠프파이어 모닥불 옆에 서 있을 때 불빛과 열기가 얼굴에 직접 느껴지는 현상은?',
+        answer: '복사',
+        explain: '공기 흐름이나 접촉 없이 열에너지가 사방으로 직접 전달되는 복사입니다.'
+      },
+      {
+        icon: '🧊',
+        question: '손에 얼음을 쥐었을 때 손바닥의 열이 얼음으로 전달되어 얼음이 녹는 현상은?',
+        answer: '전도',
+        explain: '맞닿은 두 물체(손과 얼음) 사이에서 입자 운동을 통해 열이 이동하는 전도입니다.'
+      },
+      {
+        icon: '❄️',
+        question: '냉장고 냉동실은 위쪽에, 냉장실은 아래쪽에 두어 찬 공기가 아래로 내려오게 만든 설계는 어떤 원리를 활용한 것일까?',
+        answer: '대류',
+        explain: '차가운 공기는 밀도가 커서 아래로 내려오는 대류 성질을 이용한 것입니다.'
+      },
+      {
+        icon: '♨️',
+        question: '전열기나 온풍기 앞에 손을 대지 않고 살짝 떨어져 있어도 따뜻함을 느끼는 주된 원리는?',
+        answer: '복사',
+        explain: '열원이 방출하는 열 복사 에너지가 직접 전달되는 복사 현상입니다.'
+      },
+      {
+        icon: '🍲',
+        question: '냄비 바닥의 열이 금속 냄비를 거쳐 안쪽 국물 바닥으로 전달되는 첫 단계는?',
+        answer: '전도',
+        explain: '냄비라는 고체 물질을 통해 열이 전달되는 전도 현상입니다.'
+      }
+    ];
+
+    const TOTAL_RACE_SECONDS = 60;
+    const TOTAL_QUIZZES_PER_GAME = 8;
+    const FINISH_BONUS_COINS = 15;
+    const LEADERBOARD_KEY = 'heat_run_leaderboard_v1';
+
+    const state = {
+      phase: 'start',
+      coins: 0,
+      shield: 0,
+      hp: 3,
+      maxHp: 3,
+      elapsed: 0,
+      lane: 1,
+      charX: 0,
+      charTargetX: 0,
+      burnTimer: 0,
+      invulnTimer: 0,
+      baseSpeed: 230,
+      speedBoost: 0,
+      entities: [],
+      particles: [],
+      spawnTimer: 0.7,
+      quizDeck: [],
+      quizIndex: 0,
+      quizCorrectCount: 0,
+      quizSpawnTimes: [],
+      currentQuiz: null,
+      quizAnswered: false,
+      trackScroll: 0,
+      finishLineY: -9999,
+      finishSpawned: false
+    };
+
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+
+    function resizeCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      updateCharTargetX(true);
+    }
+
+    function getTrackMetrics() {
+      const w = canvas.clientWidth || 400;
+      const h = canvas.clientHeight || 600;
+      const trackMarginX = Math.max(22, w * 0.065);
+      const trackWidth = w - trackMarginX * 2;
+      const laneWidth = trackWidth / 3;
+      const laneCenters = [
+        trackMarginX + laneWidth * 0.5,
+        trackMarginX + laneWidth * 1.5,
+        trackMarginX + laneWidth * 2.5
+      ];
+      return { w, h, trackMarginX, trackWidth, laneWidth, laneCenters };
+    }
+
+    function updateCharTargetX(instant = false) {
+      const { laneCenters } = getTrackMetrics();
+      state.charTargetX = laneCenters[state.lane];
+      if (instant || state.charX === 0) {
+        state.charX = state.charTargetX;
+      }
+    }
+
+    function showToast(text, colorClass = 'border-amber-400 text-amber-200') {
+      const el = document.getElementById('floating-toast');
+      el.className = `pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 z-20 opacity-0 transition-all duration-200 bg-slate-900/95 font-game text-base px-4 py-1.5 rounded-full border-2 shadow-lg whitespace-nowrap opacity-100 ${colorClass}`;
+      el.textContent = text;
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => {
+        el.classList.remove('opacity-100');
+        el.classList.add('opacity-0');
+      }, 1150);
+    }
+
+    function syncHud() {
+      document.getElementById('hud-coins').textContent = state.coins;
+      document.getElementById('hud-shield').textContent = state.shield;
+
+      const remaining = Math.max(0, Math.ceil(TOTAL_RACE_SECONDS - state.elapsed));
+      const mins = String(Math.floor(remaining / 60)).padStart(2, '0');
+      const secs = String(remaining % 60).padStart(2, '0');
+      document.getElementById('hud-timer').textContent = `${mins}:${secs}`;
+
+      document.getElementById('hud-quiz').textContent = `${Math.min(state.quizIndex, TOTAL_QUIZZES_PER_GAME)}/${TOTAL_QUIZZES_PER_GAME}`;
+
+      const hpContainer = document.getElementById('hud-hp');
+      hpContainer.innerHTML = '';
+      for (let i = 0; i < state.maxHp; i++) {
+        const bar = document.createElement('span');
+        const active = i < state.hp;
+        bar.className = `w-2.5 h-3.5 rounded-sm inline-block transition-all ${
+          active ? 'bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.7)]' : 'bg-slate-600 opacity-50'
+        }`;
+        hpContainer.appendChild(bar);
+      }
+    }
+
+    function loadLeaderboard() {
+      try {
+        const raw = localStorage.getItem(LEADERBOARD_KEY);
+        const list = raw ? JSON.parse(raw) : [];
+        return Array.isArray(list) ? list : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveAndRenderLeaderboard(score, correctCount, cleared) {
+      const list = loadLeaderboard();
+      list.push({
+        score,
+        correct: correctCount,
+        total: TOTAL_QUIZZES_PER_GAME,
+        cleared,
+        date: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })
+      });
+      list.sort((a, b) => b.score - a.score || b.correct - a.correct);
+      const top5 = list.slice(0, 5);
+      try {
+        localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(top5));
+      } catch {}
+
+      const ol = document.getElementById('leaderboard-list');
+      ol.innerHTML = '';
+      top5.forEach((entry, idx) => {
+        const li = document.createElement('li');
+        const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}.`;
+        const tag = entry.cleared ? '완주' : '피격';
+        li.className = 'flex items-center justify-between bg-slate-900/90 px-2.5 py-1 rounded-lg';
+        li.innerHTML = `
+          <span><b>${medal}</b> ${entry.score}점 <span class="text-slate-400">(${entry.correct}/${entry.total} 정답)</span></span>
+          <span class="text-[11px] ${entry.cleared ? 'text-sky-300' : 'text-rose-300'}">${tag} · ${entry.date}</span>
+        `;
+        ol.appendChild(li);
+      });
+    }
+
+    function buildQuizSchedule() {
+      const shuffled = [...QUIZ_BANK].sort(() => Math.random() - 0.5);
+      state.quizDeck = shuffled.slice(0, TOTAL_QUIZZES_PER_GAME);
+      state.quizSpawnTimes = [];
+      for (let i = 0; i < TOTAL_QUIZZES_PER_GAME; i++) {
+        const t = 5 + i * 6.5;
+        state.quizSpawnTimes.push(t);
+      }
+    }
+
+    function startGame() {
+      sound.ensureContext();
+      state.phase = 'playing';
+      state.coins = 0;
+      state.shield = 0;
+      state.hp = state.maxHp;
+      state.elapsed = 0;
+      state.lane = 1;
+      state.burnTimer = 0;
+      state.invulnTimer = 0;
+      state.baseSpeed = 235;
+      state.speedBoost = 0;
+      state.entities = [];
+      state.particles = [];
+      state.spawnTimer = 0.55;
+      state.quizIndex = 0;
+      state.quizCorrectCount = 0;
+      state.currentQuiz = null;
+      state.quizAnswered = false;
+      state.trackScroll = 0;
+      state.finishLineY = -9999;
+      state.finishSpawned = false;
+
+      buildQuizSchedule();
+      updateCharTargetX(true);
+      syncHud();
+
+      document.getElementById('start-overlay').classList.add('hidden');
+      document.getElementById('end-overlay').classList.add('hidden');
+      document.getElementById('quiz-modal').classList.add('hidden');
+
+      sound.setTempoMultiplier(1.0);
+      sound.startBgm();
+      showToast('🏁 60초 열의 이동 레이스 시작!', 'border-amber-400 text-amber-200');
+    }
+
+    function openQuizModal(entity) {
+      if (state.phase !== 'playing') return;
+      if (state.quizIndex >= state.quizDeck.length) return;
+
+      state.phase = 'quiz';
+      state.quizAnswered = false;
+      const qData = state.quizDeck[state.quizIndex];
+      state.currentQuiz = { ...qData, entityId: entity.id };
+
+      sound.sfxQuizOpen();
+
+      document.getElementById('quiz-badge').textContent =
+        `열의 이동 퀴즈 #${state.quizIndex + 1} / ${TOTAL_QUIZZES_PER_GAME}`;
+      document.getElementById('quiz-icon').textContent = qData.icon;
+      document.getElementById('quiz-question').textContent = qData.question;
+
+      const fb = document.getElementById('quiz-feedback');
+      fb.classList.add('hidden');
+      fb.textContent = '';
+
+      const contBtn = document.getElementById('btn-quiz-continue');
+      contBtn.classList.add('hidden');
+
+      document.querySelectorAll('.quiz-choice').forEach((btn) => {
+        btn.disabled = false;
+        btn.classList.remove('opacity-45', 'ring-4', 'ring-amber-300');
+      });
+
+      document.getElementById('quiz-modal').classList.remove('hidden');
+    }
+
+    function handleQuizAnswer(choice) {
+      if (state.phase !== 'quiz' || state.quizAnswered || !state.currentQuiz) return;
+      state.quizAnswered = true;
+
+      const correctAnswer = state.currentQuiz.answer;
+      const isCorrect = choice === correctAnswer;
+      state.quizIndex += 1;
+
+      document.querySelectorAll('.quiz-choice').forEach((btn) => {
+        btn.disabled = true;
+        if (btn.dataset.answer === correctAnswer) {
+          btn.classList.add('ring-4', 'ring-amber-300');
+        } else if (btn.dataset.answer !== choice) {
+          btn.classList.add('opacity-45');
+        }
+      });
+
+      const fb = document.getElementById('quiz-feedback');
+      fb.classList.remove('hidden');
+
+      if (isCorrect) {
+        state.quizCorrectCount += 1;
+        state.coins += 10;
+        state.speedBoost = Math.min(130, state.speedBoost + 18);
+        sound.setTempoMultiplier(1 + state.speedBoost / 240);
+        sound.sfxCorrect();
+
+        fb.className = 'mt-3 rounded-xl p-2.5 text-center font-bold text-sm bg-emerald-100 text-emerald-900 border border-emerald-400';
+        fb.innerHTML = `🎉 정답! <b>+10 코인</b> 획득 &amp; 속도 상승!<br><span class="text-xs font-medium">${state.currentQuiz.explain}</span>`;
+      } else {
+        sound.sfxWrong();
+        fb.className = 'mt-3 rounded-xl p-2.5 text-center font-bold text-sm bg-rose-100 text-rose-900 border border-rose-400';
+        fb.innerHTML = `😅 아쉽네요! 정답은 <b>[${correctAnswer}]</b>입니다.<br><span class="text-xs font-medium">${state.currentQuiz.explain}</span>`;
+      }
+
+      syncHud();
+      document.getElementById('btn-quiz-continue').classList.remove('hidden');
+    }
+
+    function closeQuizAndResume() {
+      if (state.phase !== 'quiz') return;
+      document.getElementById('quiz-modal').classList.add('hidden');
+      state.currentQuiz = null;
+      state.phase = 'playing';
+      state.invulnTimer = 0.8;
+    }
+
+    function endGame(cleared) {
+      if (state.phase === 'ended') return;
+      state.phase = 'ended';
+      sound.stopBgm();
+
+      if (cleared) {
+        state.coins += FINISH_BONUS_COINS;
+        sound.sfxWin();
+      } else {
+        sound.sfxGameOver();
+      }
+
+      syncHud();
+      saveAndRenderLeaderboard(state.coins, state.quizCorrectCount, cleared);
+
+      const badge = document.getElementById('end-badge');
+      const title = document.getElementById('end-title');
+      if (cleared) {
+        badge.textContent = `🏁 60초 완주 성공! (+${FINISH_BONUS_COINS} 보너스)`;
+        badge.className = 'inline-block px-3.5 py-1 rounded-full font-game text-sm bg-amber-400 text-slate-950';
+        title.textContent = '열의 이동 마스터 달성!';
+      } else {
+        badge.textContent = '🔥 화염 피격 3회';
+        badge.className = 'inline-block px-3.5 py-1 rounded-full font-game text-sm bg-rose-500 text-white';
+        title.textContent = '아쉽게 레이스 종료!';
+      }
+
+      document.getElementById('end-score').textContent = `${state.coins}점`;
+      document.getElementById('end-quiz-score').textContent = `${state.quizCorrectCount} / ${TOTAL_QUIZZES_PER_GAME}`;
+      document.getElementById('end-overlay').classList.remove('hidden');
+    }
+
+    let nextEntityId = 1;
+
+    function spawnParticles(x, y, color, count = 10) {
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+        const speed = 50 + Math.random() * 110;
+        state.particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          life: 0.45 + Math.random() * 0.25,
+          maxLife: 0.7,
+          color,
+          r: 3 + Math.random() * 3.5
+        });
+      }
+    }
+
+    function spawnQuizBlock() {
+      const lane = Math.floor(Math.random() * 3);
+      state.entities.push({
+        id: nextEntityId++,
+        type: 'quiz',
+        lane,
+        y: -48,
+        radius: 26,
+        collected: false
+      });
+    }
+
+    function spawnLaneEntity() {
+      const nextQuizTime = state.quizSpawnTimes[state.quizIndex];
+      if (typeof nextQuizTime === 'number' && Math.abs(nextQuizTime - state.elapsed) < 1.1) {
+        return;
+      }
+
+      const lane = Math.floor(Math.random() * 3);
+      const roll = Math.random();
+      let type = 'coin1';
+
+      if (roll < 0.34) {
+        type = 'coin1';
+      } else if (roll < 0.56) {
+        type = 'coin3';
+      } else if (roll < 0.82) {
+        type = 'fire';
+      } else if (roll < 0.92) {
+        type = 'water';
+      } else {
+        type = 'shield';
+      }
+
+      state.entities.push({
+        id: nextEntityId++,
+        type,
+        lane,
+        y: -40,
+        radius: type === 'fire' ? 23 : 20,
+        collected: false
+      });
+    }
+
+    function triggerWaterItem(x, y) {
+      sound.sfxWater();
+      spawnParticles(x, y, '#38bdf8', 14);
+      let extinguished = 0;
+      state.entities.forEach((ent) => {
+        if (!ent.collected && ent.type === 'fire') {
+          ent.collected = true;
+          extinguished += 1;
+          const { laneCenters } = getTrackMetrics();
+          spawnParticles(laneCenters[ent.lane], ent.y, '#7dd3fc', 8);
+        }
+      });
+      if (extinguished > 0) {
+        showToast(`💧 물방울! 불꽃 ${extinguished}개 진화!`, 'border-sky-400 text-sky-200');
+      } else {
+        showToast('💧 물방울 획득! 주변 열기 진정', 'border-sky-400 text-sky-200');
+      }
+    }
+
+    function handleFireHit(entity) {
+      entity.collected = true;
+      const { laneCenters, h } = getTrackMetrics();
+      const charY = h - 108;
+      const fx = laneCenters[entity.lane];
+
+      if (state.shield > 0) {
+        state.shield -= 1;
+        state.invulnTimer = 0.9;
+        sound.sfxShield();
+        spawnParticles(fx, charY, '#38bdf8', 12);
+        syncHud();
+        showToast('🧯 소화기 방어막 작동! 불꽃 차단!', 'border-sky-400 text-sky-200');
+        return;
+      }
+
+      if (state.invulnTimer > 0) return;
+
+      state.hp -= 1;
+      state.burnTimer = 1.3;
+      state.invulnTimer = 1.1;
+      sound.sfxHit();
+      spawnParticles(fx, charY, '#fb923c', 16);
+      syncHud();
+
+      if (state.hp <= 0) {
+        endGame(false);
+      } else {
+        showToast(`🔥 불꽃 피격! (남은 체력 ${state.hp}/${state.maxHp})`, 'border-rose-400 text-rose-200');
+      }
+    }
+
+    function updateGame(dt) {
+      if (state.phase !== 'playing') return;
+
+      state.elapsed += dt;
+      const timeSpeedBonus = Math.min(95, state.elapsed * 1.4);
+      const currentSpeed = state.baseSpeed + timeSpeedBonus + state.speedBoost;
+      sound.setTempoMultiplier(1 + (timeSpeedBonus + state.speedBoost) / 230);
+
+      state.trackScroll = (state.trackScroll + currentSpeed * dt) % 64;
+
+      if (state.burnTimer > 0) state.burnTimer = Math.max(0, state.burnTimer - dt);
+      if (state.invulnTimer > 0) state.invulnTimer = Math.max(0, state.invulnTimer - dt);
+
+      updateCharTargetX(false);
+      state.charX += (state.charTargetX - state.charX) * Math.min(1, dt * 18);
+
+      if (
+        state.quizIndex < state.quizSpawnTimes.length &&
+        state.elapsed >= state.quizSpawnTimes[state.quizIndex]
+      ) {
+        const alreadyQueued = state.entities.some((e) => e.type === 'quiz' && !e.collected);
+        if (!alreadyQueued) {
+          spawnQuizBlock();
+        }
+      }
+
+      state.spawnTimer -= dt;
+      if (state.spawnTimer <= 0) {
+        spawnLaneEntity();
+        const interval = Math.max(0.45, 0.92 - state.elapsed * 0.0055);
+        state.spawnTimer = interval;
+      }
+
+      const { laneCenters, h } = getTrackMetrics();
+      const charY = h - 108;
+      const charX = state.charX;
+
+      if (state.elapsed >= TOTAL_RACE_SECONDS && !state.finishSpawned) {
+        state.finishSpawned = true;
+        state.finishLineY = -36;
+      }
+
+      if (state.finishSpawned) {
+        state.finishLineY += currentSpeed * dt;
+        if (state.finishLineY >= charY - 12) {
+          endGame(true);
+          return;
+        }
+      }
+
+      for (const ent of state.entities) {
+        if (ent.collected) continue;
+        ent.y += currentSpeed * dt;
+
+        const ex = laneCenters[ent.lane];
+        const dx = Math.abs(charX - ex);
+        const dy = Math.abs(charY - ent.y);
+
+        if (dx < 34 && dy < 34) {
+          if (ent.type === 'coin1') {
+            ent.collected = true;
+            state.coins += 1;
+            sound.sfxCoin(false);
+            spawnParticles(ex, ent.y, '#facc15', 7);
+            syncHud();
+          } else if (ent.type === 'coin3') {
+            ent.collected = true;
+            state.coins += 3;
+            sound.sfxCoin(true);
+            spawnParticles(ex, ent.y, '#4ade80', 10);
+            syncHud();
+          } else if (ent.type === 'water') {
+            ent.collected = true;
+            triggerWaterItem(ex, ent.y);
+          } else if (ent.type === 'shield') {
+            ent.collected = true;
+            state.shield += 1;
+            sound.sfxShield();
+            spawnParticles(ex, ent.y, '#60a5fa', 10);
+            syncHud();
+            showToast('🧯 소화기 획득! 방어막 +1', 'border-sky-400 text-sky-200');
+          } else if (ent.type === 'fire') {
+            handleFireHit(ent);
+            if (state.phase !== 'playing') return;
+          } else if (ent.type === 'quiz') {
+            ent.collected = true;
+            openQuizModal(ent);
+            return;
+          }
+        }
+      }
+
+      state.entities = state.entities.filter((e) => !e.collected && e.y < h + 70);
+
+      for (const p of state.particles) {
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+      }
+      state.particles = state.particles.filter((p) => p.life > 0);
+
+      syncHud();
+    }
+
+    function drawTrack() {
+      const { w, h, trackMarginX, trackWidth, laneWidth, laneCenters } = getTrackMetrics();
+
+      ctx.fillStyle = '#fde68a';
+      ctx.fillRect(0, 0, w, h);
+
+      const laneColors = ['#fef9c3', '#e0f2fe', '#ffedd5'];
+      for (let i = 0; i < 3; i++) {
+        const lx = trackMarginX + i * laneWidth;
+        ctx.fillStyle = laneColors[i];
+        ctx.fillRect(lx, 0, laneWidth, h);
+
+        ctx.strokeStyle = 'rgba(30, 41, 59, 0.22)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(lx, 0);
+        ctx.lineTo(lx, h);
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(100, 116, 139, 0.35)';
+        ctx.setLineDash([14, 18]);
+        ctx.lineWidth = 2;
+        for (let y = (state.trackScroll % 64) - 64; y < h + 64; y += 64) {
+          ctx.beginPath();
+          ctx.moveTo(laneCenters[i], y);
+          ctx.lineTo(laneCenters[i], y + 22);
+          ctx.stroke();
+        }
+        ctx.setLineDash([]);
+      }
+
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(trackMarginX, 0, trackWidth, h);
+
+      if (state.finishSpawned) {
+        const fy = state.finishLineY;
+        const sq = 12;
+        for (let x = trackMarginX; x < trackMarginX + trackWidth; x += sq) {
+          for (let row = 0; row < 2; row++) {
+            const idx = Math.floor((x - trackMarginX) / sq) + row;
+            ctx.fillStyle = idx % 2 === 0 ? '#0f172a' : '#ffffff';
+            ctx.fillRect(x, fy + row * sq, Math.min(sq, trackMarginX + trackWidth - x), sq);
+          }
+        }
+        ctx.fillStyle = '#ef4444';
+        ctx.font = 'bold 16px Jua, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('🏁 FINISH 🏁', w / 2, fy - 6);
+      }
+    }
+
+    function drawEntities() {
+      const { laneCenters } = getTrackMetrics();
+
+      for (const ent of state.entities) {
+        if (ent.collected) continue;
+        const x = laneCenters[ent.lane];
+        const y = ent.y;
+
+        if (ent.type === 'coin1') {
+          ctx.fillStyle = '#facc15';
+          ctx.strokeStyle = '#ca8a04';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(x, y, 17, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#713f12';
+          ctx.font = 'bold 13px Jua, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('+1', x, y + 1);
+        } else if (ent.type === 'coin3') {
+          ctx.fillStyle = '#4ade80';
+          ctx.strokeStyle = '#15803d';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(x, y, 19, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#052e16';
+          ctx.font = 'bold 14px Jua, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('+3', x, y + 1);
+        } else if (ent.type === 'water') {
+          ctx.font = '32px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('💧', x, y);
+        } else if (ent.type === 'shield') {
+          ctx.font = '32px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('🧯', x, y);
+        } else if (ent.type === 'fire') {
+          const wobble = Math.sin(state.elapsed * 18 + ent.id) * 3;
+          ctx.font = '36px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('🔥', x + wobble, y);
+        } else if (ent.type === 'quiz') {
+          ctx.fillStyle = '#4f46e5';
+          ctx.strokeStyle = '#c7d2fe';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.roundRect(x - 24, y - 24, 48, 48, 12);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 26px Jua, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('Q', x, y + 2);
+        }
+      }
+    }
+
+    function drawScientistCharacter() {
+      const { h } = getTrackMetrics();
+      const x = state.charX;
+      const y = h - 108;
+
+      if (state.invulnTimer > 0 && Math.floor(state.invulnTimer * 16) % 2 === 0 && state.burnTimer <= 0) {
+        return;
+      }
+
+      const isBurnt = state.burnTimer > 0;
+      const stride = state.phase === 'playing' ? Math.sin(state.elapsed * 20) * 6 : 0;
+
+      ctx.save();
+      ctx.translate(x, y);
+
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
+      ctx.beginPath();
+      ctx.ellipse(0, 24, 20, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-7, 10);
+      ctx.lineTo(-8, 22 + stride * 0.6);
+      ctx.moveTo(7, 10);
+      ctx.lineTo(8, 22 - stride * 0.6);
+      ctx.stroke();
+
+      ctx.fillStyle = isBurnt ? '#334155' : '#ffffff';
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(-14, -6, 28, 20, 7);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = isBurnt ? '#1e293b' : '#fde68a';
+      ctx.beginPath();
+      ctx.arc(0, -16, 14, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = isBurnt ? '#090d16' : '#475569';
+      ctx.beginPath();
+      ctx.arc(0, -19, 14.5, Math.PI * 0.95, Math.PI * 2.05);
+      ctx.fill();
+
+      if (isBurnt) {
+        ctx.font = '16px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('💨', 14, -30);
+      } else {
+        ctx.strokeStyle = '#0284c7';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-13, -17);
+        ctx.lineTo(13, -17);
+        ctx.stroke();
+      }
+
+      if (state.shield > 0) {
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 29, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    function drawParticles() {
+      for (const p of state.particles) {
+        const alpha = Math.max(0, p.life / p.maxLife);
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function render() {
+      drawTrack();
+      drawEntities();
+      drawScientistCharacter();
+      drawParticles();
+    }
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      updateGame(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    function moveLane(delta) {
+      if (state.phase !== 'playing') return;
+      const next = Math.max(0, Math.min(2, state.lane + delta));
+      if (next !== state.lane) {
+        state.lane = next;
+        sound.sfxMove();
+      }
+    }
+
+    document.getElementById('btn-left').addEventListener('click', () => moveLane(-1));
+    document.getElementById('btn-right').addEventListener('click', () => moveLane(1));
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+        moveLane(-1);
+      } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+        moveLane(1);
+      }
+    });
+
+    let touchStartX = null;
+    canvas.addEventListener('touchstart', (e) => {
+      if (e.touches.length > 0) {
+        touchStartX = e.touches[0].clientX;
+      }
+    }, { passive: true });
+
+    canvas.addEventListener('touchend', (e) => {
+      if (touchStartX === null || e.changedTouches.length === 0) return;
+      const diffX = e.changedTouches[0].clientX - touchStartX;
+      if (Math.abs(diffX) > 28) {
+        moveLane(diffX < 0 ? -1 : 1);
+      }
+      touchStartX = null;
+    }, { passive: true });
+
+    document.getElementById('btn-start').addEventListener('click', startGame);
+    document.getElementById('btn-restart').addEventListener('click', startGame);
+
+    document.querySelectorAll('.quiz-choice').forEach((btn) => {
+      btn.addEventListener('click', () => handleQuizAnswer(btn.dataset.answer));
+    });
+    document.getElementById('btn-quiz-continue').addEventListener('click', closeQuizAndResume);
+
+    document.getElementById('btn-sound').addEventListener('click', () => {
+      const enabled = sound.toggle();
+      document.getElementById('btn-sound').textContent = enabled ? '🔊' : '🔇';
+    });
+
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+    syncHud();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
